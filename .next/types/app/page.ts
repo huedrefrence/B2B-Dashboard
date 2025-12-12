@@ -1,4 +1,4 @@
-// File: C:\Users\nishad\Documents\Fashion Dashboard\app\page.tsx
+// File: /Users/monishagajendra/Downloads/mockdashboard/app/page.tsx
 import * as entry from '../../../app/page.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

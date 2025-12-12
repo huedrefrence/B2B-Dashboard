@@ -1,31 +1,28 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { 
-  BarChart, 
-  Bar, 
-  XAxis, 
-  YAxis, 
-  CartesianGrid, 
-  Tooltip, 
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
   ResponsiveContainer,
   PieChart,
   Pie,
   Cell,
   LineChart,
   Line,
-  Area,
-  AreaChart
 } from 'recharts'
-import { 
-  Search, 
-  TrendingUp, 
-  Clock, 
-  ThumbsUp, 
-  Eye, 
-  Filter,
+import {
+  Search,
+  TrendingUp,
+  Clock,
+  ThumbsUp,
+  Eye,
   Download,
-  RefreshCw
+  RefreshCw,
 } from 'lucide-react'
 
 interface ContentData {
@@ -42,6 +39,13 @@ interface ContentData {
 }
 
 const COLORS = ['#0ea5e9', '#d946ef', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+
+const goldShades = [
+  { from: '#FFD27A', to: '#F9AA31' },
+  { from: '#F9AA31', to: '#E8891C' },
+  { from: '#F29A1F', to: '#D97812' },
+  { from: '#E8891C', to: '#C96D00' },
+]
 
 export default function Dashboard() {
   const [data, setData] = useState<ContentData[]>([])
@@ -71,23 +75,22 @@ export default function Dashboard() {
   const fetchData = async (search = '', category = 'All', source = 'All') => {
     try {
       setIsLoading(true)
-      
-      // Build query parameters
+
       const params = new URLSearchParams()
       if (search.trim()) params.append('search', search.trim())
       if (category !== 'All') params.append('category', category)
       if (source !== 'All') params.append('source', source)
-      
+
       const url = `/api/data${params.toString() ? '?' + params.toString() : ''}`
       const response = await fetch(url)
-      
+
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
-      
-      const data = await response.json()
-      setData(data)
-      setFilteredData(data)
+
+      const newData = await response.json()
+      setData(newData)
+      setFilteredData(newData)
     } catch (error) {
       console.error('Error loading data:', error)
     } finally {
@@ -106,43 +109,86 @@ export default function Dashboard() {
     fetchData(searchTerm, selectedCategory, selectedSource)
   }, [searchTerm, selectedCategory, selectedSource])
 
-
   // Calculate aggregated data for charts
-  const categoryStats = categories.map(category => {
-    const categoryData = filteredData.filter(item => item.Category === category)
+  const categoryStats = categories.map((category) => {
+    const categoryData = filteredData.filter((item) => item.Category === category)
     return {
       category,
-      avgTimeSpent: categoryData.length > 0 ? categoryData.reduce((sum, item) => sum + item.Time_Spent_Minutes, 0) / categoryData.length : 0,
+      avgTimeSpent:
+        categoryData.length > 0
+          ? categoryData.reduce((sum, item) => sum + item.Time_Spent_Minutes, 0) /
+            categoryData.length
+          : 0,
       totalUpvotes: categoryData.reduce((sum, item) => sum + item.Upvotes, 0),
       totalViews: categoryData.reduce((sum, item) => sum + item.Views, 0),
-      avgEngagement: categoryData.length > 0 ? categoryData.reduce((sum, item) => sum + item.Engagement_Score, 0) / categoryData.length : 0,
-      count: categoryData.length
+      avgEngagement:
+        categoryData.length > 0
+          ? categoryData.reduce((sum, item) => sum + item.Engagement_Score, 0) /
+            categoryData.length
+          : 0,
+      count: categoryData.length,
     }
   })
 
-  const topContent = [...filteredData]
-    .sort((a, b) => b.Time_Spent_Minutes - a.Time_Spent_Minutes)
-    .slice(0, 10)
+  // total minutes across all content
+  const totalTimeAll = filteredData.reduce(
+    (sum, item) => sum + item.Time_Spent_Minutes,
+    0
+  )
+
+  // top topics (categories) by total time spent
+  const topTopicsByTime = [...categoryStats]
+    .map((c) => {
+      const totalMinutes = filteredData
+        .filter((x) => x.Category === c.category)
+        .reduce((sum, x) => sum + x.Time_Spent_Minutes, 0)
+
+      const pct = totalTimeAll > 0 ? (totalMinutes / totalTimeAll) * 100 : 0
+
+      return {
+        topic: c.category,
+        totalMinutes,
+        pct,
+      }
+    })
+    .sort((a, b) => b.totalMinutes - a.totalMinutes)
+    .slice(0, 4)
 
   const topUpvoted = [...filteredData]
     .sort((a, b) => b.Upvotes - a.Upvotes)
     .slice(0, 10)
 
-  const sourceDistribution = sources.map(source => {
-    const sourceData = filteredData.filter(item => item.Source === source)
+  const sourceDistribution = sources.map((source) => {
+    const sourceData = filteredData.filter((item) => item.Source === source)
     return {
       source,
       count: sourceData.length,
-      percentage: filteredData.length > 0 ? (sourceData.length / filteredData.length) * 100 : 0
+      percentage:
+        filteredData.length > 0 ? (sourceData.length / filteredData.length) * 100 : 0,
     }
   })
 
   const totalMetrics = {
     totalContent: filteredData.length,
-    avgTimeSpent: filteredData.length > 0 ? filteredData.reduce((sum, item) => sum + item.Time_Spent_Minutes, 0) / filteredData.length : 0,
+    avgTimeSpent:
+      filteredData.length > 0
+        ? filteredData.reduce((sum, item) => sum + item.Time_Spent_Minutes, 0) /
+          filteredData.length
+        : 0,
     totalUpvotes: filteredData.reduce((sum, item) => sum + item.Upvotes, 0),
-    totalViews: filteredData.reduce((sum, item) => sum + item.Views, 0)
+    totalViews: filteredData.reduce((sum, item) => sum + item.Views, 0),
   }
+
+  // Engagement trend sample data (swap later with real data)
+  const engagementTrendData = [
+    { day: 'Mon', timeSpent: 220, upvotes: 35 },
+    { day: 'Tue', timeSpent: 310, upvotes: 55 },
+    { day: 'Wed', timeSpent: 280, upvotes: 45 },
+    { day: 'Thu', timeSpent: 360, upvotes: 70 },
+    { day: 'Fri', timeSpent: 520, upvotes: 95 },
+    { day: 'Sat', timeSpent: 480, upvotes: 80 },
+    { day: 'Sun', timeSpent: 330, upvotes: 60 },
+  ]
 
   if (isLoading) {
     return (
@@ -156,14 +202,16 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-[#FDF9F0]">
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center py-6">
             <div>
               <h1 className="text-3xl font-bold text-gray-900">Fashion Dashboard</h1>
-              <p className="text-gray-600 mt-1">Business Intelligence for Fashion Content Analytics</p>
+              <p className="text-gray-600 mt-1">
+                Business Intelligence for Fashion Content Analytics
+              </p>
             </div>
             <div className="flex items-center space-x-4">
               <button className="btn-secondary flex items-center">
@@ -203,8 +251,10 @@ export default function Dashboard() {
                   className="input-field"
                 >
                   <option value="All">All Categories</option>
-                  {categories.map(category => (
-                    <option key={category} value={category}>{category}</option>
+                  {categories.map((category) => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
                   ))}
                 </select>
                 <select
@@ -213,8 +263,10 @@ export default function Dashboard() {
                   className="input-field"
                 >
                   <option value="All">All Sources</option>
-                  {sources.map(source => (
-                    <option key={source} value={source}>{source}</option>
+                  {sources.map((source) => (
+                    <option key={source} value={source}>
+                      {source}
+                    </option>
                   ))}
                 </select>
               </div>
@@ -289,9 +341,15 @@ export default function Dashboard() {
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={categoryStats}>
+                  <defs>
+                    <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#F9AA31" />
+                      <stop offset="100%" stopColor="#F27A5D" />
+                    </linearGradient>
+                  </defs>
                   <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis 
-                    dataKey="category" 
+                  <XAxis
+                    dataKey="category"
                     angle={-45}
                     textAnchor="end"
                     height={100}
@@ -299,7 +357,12 @@ export default function Dashboard() {
                   />
                   <YAxis />
                   <Tooltip />
-                  <Bar dataKey="avgTimeSpent" fill="#0ea5e9" name="Avg Time (min)" />
+                  <Bar
+                    dataKey="avgTimeSpent"
+                    fill="url(#barGradient)"
+                    name="Avg Time (min)"
+                    radius={[6, 6, 0, 0]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -311,20 +374,46 @@ export default function Dashboard() {
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
+                  <defs>
+                    {sourceDistribution.map((_, index) => {
+                      const shade = goldShades[index % goldShades.length]
+                      return (
+                        <linearGradient
+                          key={index}
+                          id={`goldGrad-${index}`}
+                          x1="0"
+                          y1="0"
+                          x2="1"
+                          y2="1"
+                        >
+                          <stop offset="0%" stopColor={shade.from} />
+                          <stop offset="100%" stopColor={shade.to} />
+                        </linearGradient>
+                      )
+                    })}
+                  </defs>
+
                   <Pie
                     data={sourceDistribution}
                     cx="50%"
                     cy="50%"
+                    outerRadius={90}
                     labelLine={false}
-                    label={({ source, percentage }) => `${source} (${percentage.toFixed(1)}%)`}
-                    outerRadius={80}
-                    fill="#8884d8"
+                    label={({ source, percentage }) =>
+                      `${source} (${percentage.toFixed(1)}%)`
+                    }
                     dataKey="count"
                   >
-                    {sourceDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    {sourceDistribution.map((_, index) => (
+                      <Cell
+                        key={index}
+                        fill={`url(#goldGrad-${index})`}
+                        stroke="#FFFFFF"
+                        strokeWidth={1}
+                      />
                     ))}
                   </Pie>
+
                   <Tooltip />
                 </PieChart>
               </ResponsiveContainer>
@@ -334,101 +423,133 @@ export default function Dashboard() {
 
         {/* Top Content Tables */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Most Time Spent */}
+          {/* Most Time Spent on Topics */}
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Most Time Spent Content</h3>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Content
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Time (min)
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Source
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {topContent.map((item, index) => (
-                    <tr key={index}>
-                      <td className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate">
-                        {item.Category}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-900">
-                        {item.Time_Spent_Minutes.toFixed(1)}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-500">
-                        {item.Source}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <h3 className="text-lg font-semibold text-gray-900 mb-6">
+              Most Time Spent on Topics
+            </h3>
+
+            <div className="space-y-6">
+              {topTopicsByTime.map((t) => (
+                <div key={t.topic} className="flex items-start gap-6">
+                  {/* Topic */}
+                  <div className="w-60">
+                    <p className="text-gray-900 font-semibold">{t.topic}</p>
+                  </div>
+
+                  {/* Bar */}
+                  <div className="flex-1 pt-2">
+                    <div className="h-3 w-full rounded-full bg-gray-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.max(2, t.pct)}%`,
+                          background: 'linear-gradient(90deg, #F9AA31 0%, #F27A5D 100%)',
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* % + minutes */}
+                  <div className="w-28 text-right">
+                    <p className="text-[#F27A5D] font-semibold text-lg">
+                      {t.pct.toFixed(0)}%
+                    </p>
+                    <p className="text-gray-700">
+                      {Math.round(t.totalMinutes).toLocaleString()}m
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Highest Upvoted */}
+          {/* Most Upvoted */}
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Highest Upvoted Content</h3>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-gray-200">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Content
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Upvotes
-                    </th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Source
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="bg-white divide-y divide-gray-200">
-                  {topUpvoted.map((item, index) => (
-                    <tr key={index}>
-                      <td className="px-4 py-3 text-sm text-gray-900 max-w-xs truncate">
-                        {item.Category}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-900">
-                        {item.Upvotes}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-gray-500">
-                        {item.Source}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Most Upvoted Fashion Discussions
+            </h3>
+
+            <div className="flex flex-col gap-4">
+              {topUpvoted.slice(0, 6).map((item, index) => (
+                <div
+                  key={index}
+                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#FFFDF8] rounded-xl shadow-sm p-4 hover:shadow-md transition-all duration-200"
+                >
+                  <div className="text-gray-900 font-medium mb-2 sm:mb-0">
+                    {item.Category}
+                  </div>
+
+                  <div className="flex gap-6 text-sm text-gray-600">
+                    <div className="flex items-center gap-2">
+                      <span>{item.Upvotes} upvotes</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span>{item.Views} interactions</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
+
+            <button className="mt-6 w-full bg-black text-white py-3 rounded-xl font-medium hover:bg-gray-900 transition-all">
+              View All Discussions
+            </button>
           </div>
         </div>
 
         {/* Engagement Trends */}
         <div className="mt-8">
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Engagement Score Trends by Category</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Engagement Trends</h3>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={categoryStats}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="category" />
-                  <YAxis />
-                  <Tooltip />
-                  <Area 
-                    type="monotone" 
-                    dataKey="avgEngagement" 
-                    stroke="#0ea5e9" 
-                    fill="#0ea5e9" 
-                    fillOpacity={0.3}
-                    name="Avg Engagement Score"
+                <LineChart data={engagementTrendData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+
+                  <XAxis
+                    dataKey="day"
+                    tick={{ fill: '#6B7280' }}
+                    axisLine={false}
+                    tickLine={false}
                   />
-                </AreaChart>
+
+                  <YAxis
+                    tick={{ fill: '#6B7280' }}
+                    axisLine={false}
+                    tickLine={false}
+                  />
+
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#FFFCF7',
+                      borderRadius: '12px',
+                      border: 'none',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
+                    }}
+                    labelStyle={{ fontWeight: 600, color: '#111827' }}
+                  />
+
+                  <Line
+                    type="monotone"
+                    dataKey="timeSpent"
+                    name="Time Spent (min)"
+                    stroke="#6BC7B2"
+                    strokeWidth={3}
+                    dot={{ r: 7, fill: '#6BC7B2' }}
+                    activeDot={{ r: 9 }}
+                  />
+
+                  <Line
+                    type="monotone"
+                    dataKey="upvotes"
+                    name="Upvotes"
+                    stroke="#F3A43B"
+                    strokeWidth={3}
+                    dot={{ r: 7, fill: '#F3A43B' }}
+                    activeDot={{ r: 9 }}
+                  />
+                </LineChart>
               </ResponsiveContainer>
             </div>
           </div>

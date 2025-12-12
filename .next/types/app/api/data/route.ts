@@ -1,4 +1,4 @@
-// File: C:\Users\nishad\Documents\Fashion Dashboard\app\api\data\route.ts
+// File: /Users/monishagajendra/Downloads/mockdashboard/app/api/data/route.ts
 import * as entry from '../../../../../app/api/data/route.js'
 import type { NextRequest } from 'next/server.js'
 
