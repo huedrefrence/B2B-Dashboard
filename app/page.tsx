@@ -14,6 +14,7 @@ import {
   Cell,
   LineChart,
   Line,
+  Legend,
 } from 'recharts'
 import {
   Search,
@@ -38,14 +39,45 @@ interface ContentData {
   Trending_Score: number
 }
 
-const COLORS = ['#0ea5e9', '#d946ef', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6']
+const SOURCE_COLORS: Record<string, string> = {
+  Substack: '#E67E67', // salmon
+  TikTok: '#F1B34A', // gold
+  Instagram: '#77CBB8', // teal
+}
 
-const goldShades = [
-  { from: '#FFD27A', to: '#F9AA31' },
-  { from: '#F9AA31', to: '#E8891C' },
-  { from: '#F29A1F', to: '#D97812' },
-  { from: '#E8891C', to: '#C96D00' },
-]
+const fmtPct = (p: number) => {
+  const val = p * 100
+  const rounded = Math.round(val)
+  return Math.abs(val - rounded) < 0.05 ? `${rounded}%` : `${val.toFixed(1)}%`
+}
+
+const renderInsideLabel = ({
+  cx,
+  cy,
+  midAngle,
+  innerRadius,
+  outerRadius,
+  percent,
+}: any) => {
+  const RADIAN = Math.PI / 180
+  const r = innerRadius + (outerRadius - innerRadius) * 0.58
+  const x = cx + r * Math.cos(-midAngle * RADIAN)
+  const y = cy + r * Math.sin(-midAngle * RADIAN)
+
+  return (
+    <text
+      x={x}
+      y={y}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fill="#fff"
+      fontWeight={700}
+      fontSize={18}
+    >
+      {fmtPct(percent)}
+    </text>
+  )
+}
 
 export default function Dashboard() {
   const [data, setData] = useState<ContentData[]>([])
@@ -164,9 +196,22 @@ export default function Dashboard() {
       source,
       count: sourceData.length,
       percentage:
-        filteredData.length > 0 ? (sourceData.length / filteredData.length) * 100 : 0,
+        filteredData.length > 0
+          ? (sourceData.length / filteredData.length) * 100
+          : 0,
     }
   })
+
+  // ✅ Order slices to match your target screenshot:
+  // Instagram at top-right, TikTok bottom, Substack left
+  const PIE_ORDER = ['Instagram', 'TikTok', 'Substack']
+  const pieData = PIE_ORDER.map((name) => sourceDistribution.find((d) => d.source === name))
+    .filter(Boolean) as typeof sourceDistribution
+
+  // ✅ Legend order to match your target screenshot
+  const LEGEND_ORDER = ['Substack', 'TikTok', 'Instagram']
+  const legendData = LEGEND_ORDER.map((name) => sourceDistribution.find((d) => d.source === name))
+    .filter(Boolean) as typeof sourceDistribution
 
   const totalMetrics = {
     totalContent: filteredData.length,
@@ -337,7 +382,9 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
           {/* Category Performance */}
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Category Performance</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Category Performance
+            </h3>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={categoryStats}>
@@ -368,53 +415,57 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Source Distribution */}
+          {/* ✅ Source Distribution (updated to match target screenshot) */}
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Content Source Distribution</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Content Source Distribution
+            </h3>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <defs>
-                    {sourceDistribution.map((_, index) => {
-                      const shade = goldShades[index % goldShades.length]
-                      return (
-                        <linearGradient
-                          key={index}
-                          id={`goldGrad-${index}`}
-                          x1="0"
-                          y1="0"
-                          x2="1"
-                          y2="1"
-                        >
-                          <stop offset="0%" stopColor={shade.from} />
-                          <stop offset="100%" stopColor={shade.to} />
-                        </linearGradient>
-                      )
-                    })}
-                  </defs>
-
                   <Pie
-                    data={sourceDistribution}
+                    data={pieData}
                     cx="50%"
-                    cy="50%"
-                    outerRadius={90}
-                    labelLine={false}
-                    label={({ source, percentage }) =>
-                      `${source} (${percentage.toFixed(1)}%)`
-                    }
+                    cy="45%"
+                    outerRadius={110}
                     dataKey="count"
+                    labelLine={false}
+                    label={renderInsideLabel}
+                    stroke="none"
+                    isAnimationActive={false}
                   >
-                    {sourceDistribution.map((_, index) => (
+                    {pieData.map((entry, index) => (
                       <Cell
-                        key={index}
-                        fill={`url(#goldGrad-${index})`}
-                        stroke="#FFFFFF"
-                        strokeWidth={1}
+                        key={`cell-${index}`}
+                        fill={SOURCE_COLORS[entry.source] ?? '#CBD5E1'}
                       />
                     ))}
                   </Pie>
 
-                  <Tooltip />
+                  <Tooltip
+                    formatter={(_, __, props: any) => [
+                      `${props?.payload?.percentage?.toFixed?.(1) ?? ''}%`,
+                      'Share',
+                    ]}
+                    contentStyle={{
+                      backgroundColor: '#fff',
+                      borderRadius: '12px',
+                      border: '1px solid #F1F5F9',
+                      boxShadow: '0 10px 30px rgba(0,0,0,0.10)',
+                    }}
+                  />
+
+                  <Legend
+                    verticalAlign="bottom"
+                    align="left"
+                    iconType="square"
+                    payload={legendData.map((d) => ({
+                      value: d.source,
+                      type: 'square',
+                      color: SOURCE_COLORS[d.source] ?? '#CBD5E1',
+                    }))}
+                    wrapperStyle={{ paddingLeft: 8, paddingBottom: 6 }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -432,12 +483,10 @@ export default function Dashboard() {
             <div className="space-y-6">
               {topTopicsByTime.map((t) => (
                 <div key={t.topic} className="flex items-start gap-6">
-                  {/* Topic */}
                   <div className="w-60">
                     <p className="text-gray-900 font-semibold">{t.topic}</p>
                   </div>
 
-                  {/* Bar */}
                   <div className="flex-1 pt-2">
                     <div className="h-3 w-full rounded-full bg-gray-100 overflow-hidden">
                       <div
@@ -450,7 +499,6 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* % + minutes */}
                   <div className="w-28 text-right">
                     <p className="text-[#F27A5D] font-semibold text-lg">
                       {t.pct.toFixed(0)}%
@@ -501,7 +549,9 @@ export default function Dashboard() {
         {/* Engagement Trends */}
         <div className="mt-8">
           <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Engagement Trends</h3>
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Engagement Trends
+            </h3>
             <div className="h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={engagementTrendData}>
