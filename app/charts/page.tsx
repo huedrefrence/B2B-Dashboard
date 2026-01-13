@@ -24,6 +24,10 @@ import {
   Eye,
   Download,
   RefreshCw,
+  Bell,
+  Settings,
+  LogOut,
+  LayoutGrid,
 } from 'lucide-react'
 
 interface ContentData {
@@ -38,6 +42,40 @@ interface ContentData {
   Difficulty_Level: string
   Trending_Score: number
 }
+
+interface TrendItem {
+  name: string
+  delta: number
+  discussions: number
+  status: 'Trending' | 'Stable'
+}
+
+const FALLBACK_TRENDS: TrendItem[] = [
+  {
+    name: 'Sustainable Fabrics',
+    delta: 34,
+    discussions: 1240,
+    status: 'Trending',
+  },
+  {
+    name: 'Oversized Silhouettes',
+    delta: 28,
+    discussions: 890,
+    status: 'Trending',
+  },
+  {
+    name: 'Minimalist Design',
+    delta: 19,
+    discussions: 750,
+    status: 'Stable',
+  },
+  {
+    name: 'Quiet Luxury',
+    delta: 15,
+    discussions: 620,
+    status: 'Trending',
+  },
+]
 
 const SOURCE_COLORS: Record<string, string> = {
   Substack: '#E67E67', // salmon
@@ -88,6 +126,7 @@ export default function Dashboard() {
   const [isLoading, setIsLoading] = useState(true)
   const [categories, setCategories] = useState<string[]>([])
   const [sources, setSources] = useState<string[]>([])
+  const [trendItems, setTrendItems] = useState<TrendItem[]>(FALLBACK_TRENDS)
 
   // Function to fetch metadata (categories and sources)
   const fetchMetadata = async () => {
@@ -134,6 +173,32 @@ export default function Dashboard() {
   useEffect(() => {
     fetchMetadata()
     fetchData()
+  }, [])
+
+  // Load trend ticker data
+  useEffect(() => {
+    const fetchTrends = async () => {
+      try {
+        const response = await fetch('/api/trends')
+        if (!response.ok) {
+          throw new Error(`HTTP error! status: ${response.status}`)
+        }
+        const trendData = await response.json()
+        const mapped = (Array.isArray(trendData) ? trendData : []).map((item) => ({
+          name: item.term,
+          delta: Math.round(Number(item.momentum_pct) || 0),
+          discussions: Math.round(Number(item.current_volume) || 0),
+          status: item.state === 'TRENDING' ? 'Trending' : 'Stable',
+        }))
+        if (mapped.length > 0) {
+          setTrendItems(mapped)
+        }
+      } catch (error) {
+        console.error('Error loading trend data:', error)
+      }
+    }
+
+    fetchTrends()
   }, [])
 
   // Handle search and filter changes
@@ -247,248 +312,298 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FDF9F0]">
-      {/* Header */}
-      <header className="bg-white shadow-sm border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900">Fashion Dashboard</h1>
-              <p className="text-gray-600 mt-1">
-                Business Intelligence for Fashion Content Analytics
-              </p>
+    <div className="min-h-screen bg-[#F4E8D8]">
+      <div className="flex min-h-screen flex-col lg:flex-row">
+        <aside className="hidden w-44 flex-col rounded-r-2xl border border-gray-200 bg-[#1F1F1F] px-3 py-4 text-white shadow-sm lg:flex">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 place-items-center rounded-xl bg-[#2C2C2C]">
+              <LayoutGrid className="h-5 w-5 text-[#F1B34A]" />
             </div>
-            <div className="flex items-center space-x-4">
-              <button className="btn-secondary flex items-center">
-                <Download className="h-4 w-4 mr-2" />
-                Export Data
+            <span className="text-sm font-semibold">Hued</span>
+          </div>
+
+          <div className="mt-10 space-y-2 text-xs font-semibold text-white/70">
+            <button className="flex w-full items-center gap-2 rounded-xl bg-[#2C2C2C] px-3 py-2 text-white">
+              <TrendingUp className="h-4 w-4 text-[#F1B34A]" />
+              Dashboard
+            </button>
+            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-white/60 hover:text-white">
+              <Clock className="h-4 w-4" />
+              Analytics
+            </button>
+          </div>
+
+          <div className="mt-auto space-y-2 text-xs font-semibold text-white/60">
+            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 hover:text-white">
+              <Settings className="h-4 w-4" />
+              Settings
+            </button>
+            <button className="flex w-full items-center gap-2 rounded-xl px-3 py-2 hover:text-white">
+              <LogOut className="h-4 w-4" />
+              Logout
+            </button>
+          </div>
+        </aside>
+
+        <main className="flex-1 px-2 py-2 lg:px-3 lg:py-2 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="relative flex-1 min-w-[180px]">
+              <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-8 w-full rounded-full border border-gray-200 bg-white/90 pl-8 pr-3 text-[11px] font-semibold text-gray-700 shadow-sm outline-none transition focus:border-gray-300"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-gray-600 shadow-sm">
+                <Bell className="h-3 w-3" />
               </button>
-              <button className="btn-primary flex items-center">
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Refresh
+              <button className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-gray-600 shadow-sm">
+                <RefreshCw className="h-3 w-3" />
               </button>
+              <button className="grid h-7 w-7 place-items-center rounded-full bg-white/90 text-gray-600 shadow-sm">
+                <Download className="h-3 w-3" />
+              </button>
+              <div className="h-7 w-7 rounded-full border border-gray-200 bg-[#E9B9A0]" />
             </div>
           </div>
-        </div>
-      </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Search and Filters */}
-        <div className="mb-8">
-          <div className="card">
-            <div className="flex flex-col lg:flex-row gap-4">
-              <div className="flex-1">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input
-                    type="text"
-                    placeholder="Search categories, sources, or content types..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="input-field pl-10"
-                  />
+          <div className="mt-2 flex flex-wrap gap-2">
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="h-7 rounded-full border border-gray-200 bg-white/90 px-3 text-[10px] font-semibold text-gray-700 shadow-sm"
+            >
+              <option value="All">All Categories</option>
+              {categories.map((category) => (
+                <option key={category} value={category}>
+                  {category}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedSource}
+              onChange={(e) => setSelectedSource(e.target.value)}
+              className="h-7 rounded-full border border-gray-200 bg-white/90 px-3 text-[10px] font-semibold text-gray-700 shadow-sm"
+            >
+              <option value="All">All Sources</option>
+              {sources.map((source) => (
+                <option key={source} value={source}>
+                  {source}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Trend Ticker */}
+          <section className="mt-2 rounded-2xl border border-gray-200 bg-[#2C2C2C] px-4 py-3 shadow-sm">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-white">
+                <TrendingUp className="h-4 w-4 text-[#F1B34A]" />
+                <h2 className="text-sm font-semibold">Fashion Trend Ticker</h2>
+              </div>
+              <span className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#F1B34A]">
+                Live
+              </span>
+            </div>
+            <div className="mt-2 grid grid-flow-col auto-cols-[80%] gap-2 overflow-x-auto pb-2 sm:auto-cols-[calc((100%-8px)/2)] lg:auto-cols-[calc((100%-16px)/3)]">
+              {trendItems.map((item) => (
+                <div
+                  key={item.name}
+                  className="min-w-0 rounded-xl bg-[#3A3A3A] px-3 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+                >
+                  <p className="text-[10px] font-semibold text-white">{item.name}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <div className="whitespace-nowrap text-[9px] font-semibold text-white/70">
+                      <span className="text-[#6EE7B7]">+{item.delta}%</span>
+                      <span className="mx-2 text-white/30">|</span>
+                      {item.discussions.toLocaleString()} discussions
+                    </div>
+                    <span
+                      className={[
+                        'rounded-full px-2 py-0.5 text-[10px] font-bold',
+                        item.status === 'Trending'
+                          ? 'bg-[#F1B34A] text-[#2B2B2B]'
+                          : 'bg-[#60A5FA] text-[#0F172A]',
+                      ].join(' ')}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Key Metrics */}
+          <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-4">
+            <div className="card !p-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-500">Total Time Spent</p>
+                  <p className="text-base font-bold text-gray-900">
+                    {totalMetrics.avgTimeSpent.toFixed(1)}m
+                  </p>
+                </div>
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#F1B34A]/20">
+                  <Clock className="h-3.5 w-3.5 text-[#C97D1A]" />
                 </div>
               </div>
-              <div className="flex gap-4">
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="input-field"
-                >
-                  <option value="All">All Categories</option>
-                  {categories.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={selectedSource}
-                  onChange={(e) => setSelectedSource(e.target.value)}
-                  className="input-field"
-                >
-                  <option value="All">All Sources</option>
-                  {sources.map((source) => (
-                    <option key={source} value={source}>
-                      {source}
-                    </option>
-                  ))}
-                </select>
+            </div>
+
+            <div className="card !p-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-500">Total Upvotes</p>
+                  <p className="text-base font-bold text-gray-900">
+                    {totalMetrics.totalUpvotes.toLocaleString()}
+                  </p>
+                </div>
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#F1B34A]/20">
+                  <ThumbsUp className="h-3.5 w-3.5 text-[#C97D1A]" />
+                </div>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Key Metrics */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-          <div className="metric-card">
-            <div className="flex items-center">
-              <div className="p-2 bg-primary-100 rounded-lg">
-                <Clock className="h-6 w-6 text-primary-600" />
+            <div className="card !p-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-500">Trending Issues</p>
+                  <p className="text-base font-bold text-gray-900">{topTopicsByTime.length}</p>
+                </div>
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#F1B34A]/20">
+                  <TrendingUp className="h-3.5 w-3.5 text-[#C97D1A]" />
+                </div>
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Avg. Time Spent</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {totalMetrics.avgTimeSpent.toFixed(1)}m
-                </p>
+            </div>
+
+            <div className="card !p-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold text-gray-500">Active Topics</p>
+                  <p className="text-base font-bold text-gray-900">
+                    {totalMetrics.totalContent}
+                  </p>
+                </div>
+                <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#F1B34A]/20">
+                  <Eye className="h-3.5 w-3.5 text-[#C97D1A]" />
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="metric-card">
-            <div className="flex items-center">
-              <div className="p-2 bg-secondary-100 rounded-lg">
-                <ThumbsUp className="h-6 w-6 text-secondary-600" />
+          {/* Engagement Trends + Category Performance */}
+          <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            <div className="card">
+              <h3 className="text-[11px] font-semibold text-gray-900 mb-2">
+                Engagement Trends
+              </h3>
+              <div className="h-36">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={engagementTrendData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+
+                    <XAxis
+                      dataKey="day"
+                      tick={{ fill: '#6B7280' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+
+                    <YAxis
+                      tick={{ fill: '#6B7280' }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#FFFCF7',
+                        borderRadius: '12px',
+                        border: 'none',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
+                      }}
+                      labelStyle={{ fontWeight: 600, color: '#111827' }}
+                    />
+
+                    <Line
+                      type="monotone"
+                      dataKey="timeSpent"
+                      name="Time Spent (min)"
+                      stroke="#6BC7B2"
+                      strokeWidth={3}
+                      dot={{ r: 5, fill: '#6BC7B2' }}
+                      activeDot={{ r: 7 }}
+                    />
+
+                    <Line
+                      type="monotone"
+                      dataKey="upvotes"
+                      name="Upvotes"
+                      stroke="#F3A43B"
+                      strokeWidth={3}
+                      dot={{ r: 5, fill: '#F3A43B' }}
+                      activeDot={{ r: 7 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
               </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Upvotes</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {totalMetrics.totalUpvotes.toLocaleString()}
-                </p>
+            </div>
+
+            <div className="card">
+              <h3 className="text-[11px] font-semibold text-gray-900 mb-2">
+                Category Performance
+              </h3>
+              <div className="h-36">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={categoryStats}>
+                    <defs>
+                      <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#F9AA31" />
+                        <stop offset="100%" stopColor="#F27A5D" />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="category"
+                      angle={-45}
+                      textAnchor="end"
+                      height={90}
+                      fontSize={11}
+                    />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar
+                      dataKey="avgTimeSpent"
+                      fill="url(#barGradient)"
+                      name="Avg Time (min)"
+                      radius={[6, 6, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
             </div>
           </div>
 
-          <div className="metric-card">
-            <div className="flex items-center">
-              <div className="p-2 bg-green-100 rounded-lg">
-                <Eye className="h-6 w-6 text-green-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Views</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {totalMetrics.totalViews.toLocaleString()}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="metric-card">
-            <div className="flex items-center">
-              <div className="p-2 bg-purple-100 rounded-lg">
-                <TrendingUp className="h-6 w-6 text-purple-600" />
-              </div>
-              <div className="ml-4">
-                <p className="text-sm font-medium text-gray-600">Total Content</p>
-                <p className="text-2xl font-bold text-gray-900">
-                  {totalMetrics.totalContent}
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Charts Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-          {/* Category Performance */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Category Performance
-            </h3>
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryStats}>
-                  <defs>
-                    <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#F9AA31" />
-                      <stop offset="100%" stopColor="#F27A5D" />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis
-                    dataKey="category"
-                    angle={-45}
-                    textAnchor="end"
-                    height={100}
-                    fontSize={12}
-                  />
-                  <YAxis />
-                  <Tooltip />
-                  <Bar
-                    dataKey="avgTimeSpent"
-                    fill="url(#barGradient)"
-                    name="Avg Time (min)"
-                    radius={[6, 6, 0, 0]}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* ✅ Source Distribution (updated to match target screenshot) */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Content Source Distribution
-            </h3>
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={pieData}
-                    cx="50%"
-                    cy="45%"
-                    outerRadius={110}
-                    dataKey="count"
-                    labelLine={false}
-                    label={renderInsideLabel}
-                    stroke="none"
-                    isAnimationActive={false}
-                  >
-                    {pieData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={SOURCE_COLORS[entry.source] ?? '#CBD5E1'}
-                      />
-                    ))}
-                  </Pie>
-
-                  <Tooltip
-                    formatter={(_, __, props: any) => [
-                      `${props?.payload?.percentage?.toFixed?.(1) ?? ''}%`,
-                      'Share',
-                    ]}
-                    contentStyle={{
-                      backgroundColor: '#fff',
-                      borderRadius: '12px',
-                      border: '1px solid #F1F5F9',
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.10)',
-                    }}
-                  />
-
-                  <Legend
-                    verticalAlign="bottom"
-                    align="left"
-                    iconType="square"
-                    payload={legendData.map((d) => ({
-                      value: d.source,
-                      type: 'square',
-                      color: SOURCE_COLORS[d.source] ?? '#CBD5E1',
-                    }))}
-                    wrapperStyle={{ paddingLeft: 8, paddingBottom: 6 }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </div>
-
-        {/* Top Content Tables */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Most Time Spent on Topics */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-6">
+          {/* Most Time Spent */}
+          <div className="mt-2 card !p-3">
+            <h3 className="text-[11px] font-semibold text-gray-900 mb-2">
               Most Time Spent on Topics
             </h3>
 
-            <div className="space-y-6">
+            <div className="space-y-2">
               {topTopicsByTime.map((t) => (
-                <div key={t.topic} className="flex items-start gap-6">
-                  <div className="w-60">
-                    <p className="text-gray-900 font-semibold">{t.topic}</p>
+                <div key={t.topic} className="flex items-start gap-4">
+                  <div className="w-40">
+                    <p className="text-[11px] font-semibold text-gray-900">{t.topic}</p>
                   </div>
 
-                  <div className="flex-1 pt-2">
-                    <div className="h-3 w-full rounded-full bg-gray-100 overflow-hidden">
+                  <div className="flex-1 pt-1.5">
+                    <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -499,11 +614,11 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  <div className="w-28 text-right">
-                    <p className="text-[#F27A5D] font-semibold text-lg">
+                  <div className="w-20 text-right">
+                    <p className="text-[#F27A5D] font-semibold text-sm">
                       {t.pct.toFixed(0)}%
                     </p>
-                    <p className="text-gray-700">
+                    <p className="text-[10px] text-gray-700">
                       {Math.round(t.totalMinutes).toLocaleString()}m
                     </p>
                   </div>
@@ -512,99 +627,97 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Most Upvoted */}
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Most Upvoted Fashion Discussions
-            </h3>
+          {/* Most Upvoted + Source Distribution */}
+          <div className="mt-2 grid grid-cols-1 gap-2 lg:grid-cols-2">
+            <div className="card">
+              <h3 className="text-[11px] font-semibold text-gray-900 mb-2">
+                Most Upvoted Fashion Discussions
+              </h3>
 
-            <div className="flex flex-col gap-4">
-              {topUpvoted.slice(0, 6).map((item, index) => (
-                <div
-                  key={index}
-                  className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-[#FFFDF8] rounded-xl shadow-sm p-4 hover:shadow-md transition-all duration-200"
-                >
-                  <div className="text-gray-900 font-medium mb-2 sm:mb-0">
-                    {item.Category}
-                  </div>
+              <div className="flex flex-col gap-2">
+                {topUpvoted.slice(0, 4).map((item, index) => (
+                  <div
+                    key={index}
+                    className="flex flex-col sm:flex-row justify-between items-start sm:items-center rounded-xl bg-white/80 p-2 shadow-sm transition-all duration-200 hover:shadow-md"
+                  >
+                    <div className="text-[11px] font-medium text-gray-900 mb-2 sm:mb-0">
+                      {item.Category}
+                    </div>
 
-                  <div className="flex gap-6 text-sm text-gray-600">
-                    <div className="flex items-center gap-2">
-                      <span>{item.Upvotes} upvotes</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span>{item.Views} interactions</span>
+                    <div className="flex gap-3 text-[10px] text-gray-600">
+                      <div className="flex items-center gap-2">
+                        <span>{item.Upvotes} upvotes</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span>{item.Views} interactions</span>
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                ))}
+              </div>
+
+              <button className="mt-3 w-full rounded-xl bg-[#1E1E1E] py-1.5 text-[11px] font-semibold text-white transition-all hover:bg-black">
+                View All Discussions
+              </button>
             </div>
 
-            <button className="mt-6 w-full bg-black text-white py-3 rounded-xl font-medium hover:bg-gray-900 transition-all">
-              View All Discussions
-            </button>
-          </div>
-        </div>
+            <div className="card">
+              <h3 className="text-[11px] font-semibold text-gray-900 mb-2">
+                Content Source Distribution
+              </h3>
+              <div className="h-36">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="45%"
+                      outerRadius={75}
+                      dataKey="count"
+                      labelLine={false}
+                      label={renderInsideLabel}
+                      stroke="none"
+                      isAnimationActive={false}
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={SOURCE_COLORS[entry.source] ?? '#CBD5E1'}
+                        />
+                      ))}
+                    </Pie>
 
-        {/* Engagement Trends */}
-        <div className="mt-8">
-          <div className="card">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">
-              Engagement Trends
-            </h3>
-            <div className="h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={engagementTrendData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <Tooltip
+                      formatter={(_, __, props: any) => [
+                        `${props?.payload?.percentage?.toFixed?.(1) ?? ''}%`,
+                        'Share',
+                      ]}
+                      contentStyle={{
+                        backgroundColor: '#fff',
+                        borderRadius: '12px',
+                        border: '1px solid #F1F5F9',
+                        boxShadow: '0 10px 30px rgba(0,0,0,0.10)',
+                      }}
+                    />
 
-                  <XAxis
-                    dataKey="day"
-                    tick={{ fill: '#6B7280' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-
-                  <YAxis
-                    tick={{ fill: '#6B7280' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#FFFCF7',
-                      borderRadius: '12px',
-                      border: 'none',
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.12)',
-                    }}
-                    labelStyle={{ fontWeight: 600, color: '#111827' }}
-                  />
-
-                  <Line
-                    type="monotone"
-                    dataKey="timeSpent"
-                    name="Time Spent (min)"
-                    stroke="#6BC7B2"
-                    strokeWidth={3}
-                    dot={{ r: 7, fill: '#6BC7B2' }}
-                    activeDot={{ r: 9 }}
-                  />
-
-                  <Line
-                    type="monotone"
-                    dataKey="upvotes"
-                    name="Upvotes"
-                    stroke="#F3A43B"
-                    strokeWidth={3}
-                    dot={{ r: 7, fill: '#F3A43B' }}
-                    activeDot={{ r: 9 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+                    <Legend
+                      verticalAlign="bottom"
+                      align="left"
+                      iconType="square"
+                      payload={legendData.map((d) => ({
+                        value: d.source,
+                        type: 'square',
+                        color: SOURCE_COLORS[d.source] ?? '#CBD5E1',
+                      }))}
+                      wrapperStyle={{ paddingLeft: 8, paddingBottom: 6 }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }
